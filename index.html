@@ -45,6 +45,12 @@ textarea{margin-top:14px;resize:vertical;min-height:88px;background:var(--bg)}
 textarea::placeholder,input::placeholder{color:var(--mute);opacity:.8}
 input:focus,textarea:focus,button:focus-visible{outline:3px solid rgba(242,106,27,.45);outline-offset:1px;border-color:var(--acc)}
 .nota{font-size:13px;color:var(--mute);margin:8px 2px 0}
+.ia{font-size:13px;color:var(--mute);margin:8px 2px 0;display:flex;align-items:center;gap:8px}
+.ia::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.pensando .ia{color:var(--ink)}
+.pensando .ia::before{background:var(--acc);animation:pisca 0.9s ease-in-out infinite alternate}
+@keyframes pisca{from{opacity:.25}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.pensando .ia::before{animation:none}}
 
 .campo{margin:0 0 14px;border:0;padding:0}
 label,legend{display:block;font-size:14px;font-weight:600;margin:0 0 6px;padding:0}
@@ -94,9 +100,10 @@ label i,legend i{color:var(--acc);font-style:normal}
       <button type="button" class="mic" id="mic" aria-label="Falar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>
       </button>
-      <div class="voz-txt"><b id="micTitulo">Toque e fale tudo</b><span id="micDica">Cliente, valor, nº do pedido e o motivo.</span></div>
+      <div class="voz-txt"><b id="micTitulo">Toque e fale tudo</b><span id="micDica">Do seu jeito: cliente, valor e o que aconteceu.</span></div>
     </div>
     <textarea id="fala" rows="2" placeholder="Ex.: RB Solar, pedido 271482, 45 mil, perdi pra Forte por preço, fizeram 43 mil"></textarea>
+    <p class="ia" id="iaStatus" role="status" hidden></p>
     <p class="nota" id="notaMic" hidden>Aqui o botão não tem acesso ao microfone. Toque na caixa acima e use o microfone do próprio teclado: funciona igual.</p>
   </section>
 
@@ -320,7 +327,7 @@ const modoTeste = !noAppsScript && !CONFIG.ENDPOINT;
 const brl = v => (v == null || isNaN(v)) ? '' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const plural = (n, s, p) => n + ' ' + (n === 1 ? s : p);
 const CAMPOS = ['cliente', 'pedido', 'valor', 'concorrente', 'precoConc', 'obs'];
-const DICA = ['Toque e fale tudo', 'Cliente, valor, nº do pedido e o motivo.'];
+const DICA = ['Toque e fale tudo', 'Do seu jeito: cliente, valor e o que aconteceu.'];
 
 let motivo = '', anexo = null;
 const manual = {};
@@ -362,8 +369,44 @@ function aplicarFala() {
   preencher('precoConc', r.precoConc != null ? brl(r.precoConc) : '');
   if (!manual.motivo) marcarMotivo(r.motivo); else atualizarConc();
 }
-let espera;
-$('fala').addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(aplicarFala, 250); });
+let espera, esperaIA;
+$('fala').addEventListener('input', () => {
+  clearTimeout(espera); espera = setTimeout(aplicarFala, 250);
+  clearTimeout(esperaIA); esperaIA = setTimeout(interpretarIA, 1400);
+});
+
+/* ---- IA: entende a fala em linguagem natural (as regras acima são a reserva) ---- */
+let seqIA = 0, ultimoIA = '';
+function pedirIA(texto) {
+  const p = { acao: 'interpretar', token: CONFIG.TOKEN, texto };
+  if (noAppsScript) return new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no).interpretar(p));
+  return fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) }).then(r => r.json());
+}
+function iaStatus(t) { $('iaStatus').textContent = t; $('iaStatus').hidden = !t; }
+function preencherIA(id, val) { if (val != null && val !== '') preencher(id, val); }
+function interpretarIA() {
+  const texto = $('fala').value.trim();
+  if (modoTeste || texto.length < 8 || texto === ultimoIA) return;
+  ultimoIA = texto; const seq = ++seqIA;
+  document.body.classList.add('pensando'); iaStatus('Entendendo a fala…');
+  pedirIA(texto).then(r => {
+    if (seq !== seqIA) return;
+    if (!r || !r.ok) throw new Error((r && r.erro) || 'falhou');
+    const c = r.campos || {};
+    preencherIA('cliente', c.cliente);
+    preencherIA('pedido', c.pedido);
+    preencherIA('valor', c.valor != null ? brl(c.valor) : '');
+    preencherIA('concorrente', c.concorrente);
+    preencherIA('precoConc', c.precoConc != null ? brl(c.precoConc) : '');
+    preencherIA('obs', c.detalhe);
+    if (!manual.motivo && c.motivo) marcarMotivo(c.motivo); else atualizarConc();
+    iaStatus('Preenchido pela IA. Confira e envie.');
+  }).catch(err => {
+    if (seq !== seqIA) return;
+    console.warn('[IA]', err); ultimoIA = '';
+    iaStatus('Preenchido no modo simples. Confira os campos.');
+  }).finally(() => { if (seq === seqIA) document.body.classList.remove('pensando'); });
+}
 
 /* ---- voz ---- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -393,6 +436,7 @@ function ouvir() {
   };
   rec.onend = () => {
     setOuvindo(false);
+    interpretarIA();
     if (!$('notaMic').hidden || $('micTitulo').textContent === 'Não ouvi nada') return;
     if ($('fala').value) micStatus('Confira e envie', 'Faltou algo? Toque e complete.'); else micStatus(DICA[0], DICA[1]);
   };
@@ -490,6 +534,7 @@ function limpar() {
   manual.motivo = false; marcarMotivo(''); anexo = null; $('foto').value = '';
   $('fotoNome').textContent = FOTO_TXT; $('anexo').classList.remove('tem'); mostrarErro('');
   micStatus(DICA[0], DICA[1]);
+  seqIA++; ultimoIA = ''; iaStatus(''); document.body.classList.remove('pensando');
 }
 function concluir(naFila) {
   const n = somar();

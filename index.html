@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f26a1b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Venda perdida</title>
+<style>
+/* VOICE: ferramenta de bolso, rápida, sem cerimônia
+   IDEA: bloquinho de balcão — fala, confere, envia
+   PICTURE: o botão de microfone grande é a peça central da tela
+   COLOUR and TYPE: fundo claro, tinta quase preta, laranja solar; fonte do sistema
+   LAYOUT: uma coluna de até 520px, botão Enviar preso embaixo */
+:root{color-scheme:light;--bg:#f5f4f1;--card:#fff;--ink:#17181b;--mute:#5f6268;--line:#e2e0db;--acc:#f26a1b;--acc2:#d9560d;--soft:#fff0e6;--ok:#1f8a4c;--err:#c22f2f}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111214;--card:#1b1c1f;--ink:#f2f1ee;--mute:#a4a7ad;--line:#2d2f34;--soft:#3a2416;--err:#ff6b6b}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:520px;margin:0 auto;padding:0 16px 120px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:12px;padding:14px 16px 10px;max-width:520px;margin:0 auto}
+header h1{font-size:20px;line-height:1.1;margin:0;flex:1}
+header small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}
+.quem{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;min-height:40px;max-width:46%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.aviso{margin:0 0 12px;padding:10px 12px;border-radius:10px;font-size:14px;background:var(--soft);color:var(--ink)}
+.aviso.fila{background:#fff7d6;color:#5a4400}
+@media (prefers-color-scheme:dark){.aviso.fila{background:#3a3210;color:#ffe48a}}
+
+.voz{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:18px}
+.voz-top{display:flex;align-items:center;gap:14px}
+.mic{flex:none;width:76px;height:76px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;cursor:pointer;position:relative;box-shadow:0 6px 18px rgba(242,106,27,.35)}
+.mic:active{transform:scale(.96)}
+.mic svg{width:34px;height:34px}
+.mic::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:3px solid var(--acc);opacity:0}
+.ouvindo .mic{background:var(--acc2)}
+.ouvindo .mic::after{animation:pulso 1.2s ease-out infinite}
+@keyframes pulso{0%{opacity:.8;transform:scale(.92)}100%{opacity:0;transform:scale(1.25)}}
+@media (prefers-reduced-motion:reduce){.ouvindo .mic::after{animation:none;opacity:.7}}
+.voz-txt b{display:block;font-size:18px;line-height:1.2}
+.voz-txt span{display:block;font-size:14px;color:var(--mute);margin-top:3px}
+textarea,input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;min-height:48px}
+textarea{margin-top:14px;resize:vertical;min-height:88px;background:var(--bg)}
+textarea::placeholder,input::placeholder{color:var(--mute);opacity:.8}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid rgba(242,106,27,.45);outline-offset:1px;border-color:var(--acc)}
+.nota{font-size:13px;color:var(--mute);margin:8px 2px 0}
+
+.campo{margin:0 0 14px;border:0;padding:0}
+label,legend{display:block;font-size:14px;font-weight:600;margin:0 0 6px;padding:0}
+label i,legend i{color:var(--acc);font-style:normal}
+.linha2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+.auto{animation:brilho 1.1s ease-out}
+@keyframes brilho{0%{background:var(--soft);border-color:var(--acc)}100%{background:var(--card)}}
+@media (prefers-reduced-motion:reduce){.auto{animation:none;border-color:var(--acc)}}
+
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chip{min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:500;padding:8px 10px;text-align:left;cursor:pointer;line-height:1.2}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.chip:active{transform:scale(.98)}
+
+.anexo{display:flex;align-items:center;gap:10px;min-height:50px;border:1.5px dashed var(--line);border-radius:12px;padding:10px 12px;font-weight:500;font-size:15px;color:var(--mute);cursor:pointer;margin:0 0 14px}
+.anexo svg{flex:none;width:22px;height:22px}
+.anexo.tem{border-style:solid;border-color:var(--ok);color:var(--ink)}
+.anexo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.erro{color:var(--err);font-weight:600;margin:0 0 12px}
+
+.acoes{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(to top,var(--bg) 70%,transparent);padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+.enviar{display:block;width:100%;max-width:488px;margin:0 auto;min-height:56px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
+.enviar:disabled{opacity:.6}
+.enviar:active{background:var(--acc2)}
+
+.tela{position:fixed;inset:0;z-index:20;background:rgba(10,10,12,.55);display:grid;place-items:end center;padding:16px}
+.caixa{width:100%;max-width:488px;background:var(--card);border-radius:20px;padding:22px 18px calc(18px + env(safe-area-inset-bottom));text-align:center}
+.caixa h2{font-size:24px;line-height:1.1;margin:6px 0 6px}
+.caixa p{color:var(--mute);margin:0 0 16px}
+.caixa input{margin-bottom:12px;text-align:center}
+.check{width:64px;height:64px;color:var(--ok)}
+@media (min-width:600px){.tela{place-items:center}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Venda perdida<small id="conta">Leva uns 10 segundos</small></h1>
+  <button type="button" class="quem" id="quem" aria-label="Trocar vendedor">Seu nome</button>
+</header>
+
+<main class="wrap">
+  <p class="aviso" id="aviso" hidden>Modo teste: nada é enviado para a planilha ainda.</p>
+  <p class="aviso fila" id="filaAviso" hidden></p>
+
+  <section class="voz" aria-label="Registrar por voz">
+    <div class="voz-top">
+      <button type="button" class="mic" id="mic" aria-label="Falar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>
+      </button>
+      <div class="voz-txt"><b id="micTitulo">Toque e fale tudo</b><span id="micDica">Cliente, valor, nº do pedido e o motivo.</span></div>
+    </div>
+    <textarea id="fala" rows="2" placeholder="Ex.: RB Solar, pedido 271482, 45 mil, perdi pra Forte por preço, fizeram 43 mil"></textarea>
+    <p class="nota" id="notaMic" hidden>Aqui o botão não tem acesso ao microfone. Toque na caixa acima e use o microfone do próprio teclado: funciona igual.</p>
+  </section>
+
+  <form id="form" novalidate>
+    <div class="campo"><label for="cliente">Cliente / empresa <i>*</i></label><input id="cliente" autocomplete="off" autocapitalize="words" enterkeyhint="next"></div>
+    <div class="linha2">
+      <div class="campo"><label for="valor">Valor do orçamento <i>*</i></label><input id="valor" inputmode="decimal" autocomplete="off" placeholder="R$ 0,00"></div>
+      <div class="campo"><label for="pedido">Nº pedido</label><input id="pedido" inputmode="numeric" autocomplete="off"></div>
+    </div>
+    <fieldset class="campo"><legend>Por que perdeu? <i>*</i></legend><div class="chips" id="chips" role="radiogroup" aria-label="Motivo da perda"></div></fieldset>
+    <div class="linha2" id="blocoConc" hidden>
+      <div class="campo"><label for="concorrente">Quem levou</label><input id="concorrente" autocomplete="off" autocapitalize="words" placeholder="Concorrente"></div>
+      <div class="campo"><label for="precoConc">Preço dele</label><input id="precoConc" inputmode="decimal" autocomplete="off" placeholder="R$"></div>
+    </div>
+    <div class="campo"><label for="obs">Detalhe</label><input id="obs" autocomplete="off" placeholder="Opcional"></div>
+    <label class="anexo" id="anexo" for="foto">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span id="fotoNome">Foto do orçamento do concorrente</span>
+      <input type="file" id="foto" accept="image/*,application/pdf" hidden>
+    </label>
+    <p class="erro" id="erro" role="alert" hidden></p>
+    <div class="acoes"><button type="submit" class="enviar" id="enviar">Enviar</button></div>
+  </form>
+</main>
+
+<div class="tela" id="telaNome" hidden>
+  <div class="caixa" role="dialog" aria-labelledby="tNome">
+    <h2 id="tNome">Qual é o seu nome?</h2>
+    <p>Só na primeira vez. Fica salvo neste celular.</p>
+    <input id="nomeVend" autocomplete="name" autocapitalize="words" enterkeyhint="done" aria-label="Seu nome">
+    <button type="button" class="enviar" id="salvarNome">Começar</button>
+  </div>
+</div>
+
+<div class="tela" id="telaOk" hidden>
+  <div class="caixa" role="dialog" aria-labelledby="okTitulo">
+    <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>
+    <h2 id="okTitulo">Registrado</h2>
+    <p id="okTxt"></p>
+    <button type="button" class="enviar" id="outra">Registrar outra</button>
+  </div>
+</div>
+
+<script>
+/* ===== Entende a frase falada (ou digitada) e separa os campos ===== */
+const MOTIVOS = [
+  { nome: 'Preço / concorrente mais barato', curto: 'Preço / concorrente', k: [/\bprec/, /\bbarat/, /\bcaro\b/, /mais em conta/, /\bdesconto/, /cotacao venc/, /\breajust/, /\bvalor (melhor|menor|abaixo)/] },
+  { nome: 'Falta de estoque', curto: 'Falta de estoque', k: [/\bestoque/, /pronta entrega/, /\bfalt(a|ou|ava|ando)\b/] },
+  { nome: 'Não temos o produto/modelo', curto: 'Não temos o produto', k: [/\bnao (temos|tem|ter|tinha|tinhamos|trabalhamos|vendemos|fabricamos)\b/, /\bsem (esse|essa|o|a) (modelo|produto|linha)/] },
+  { nome: 'Frete', curto: 'Frete', k: [/\bfrete/] },
+  { nome: 'Prazo de entrega', curto: 'Prazo / entrega', k: [/\bprazo/, /\bentreg/, /\bdemor/, /\batras/, /\bretir/] },
+  { nome: 'Pagamento / parcelamento', curto: 'Pagamento', k: [/\bpagamento/, /\bpagar\b/, /\bparcel/, /\bcartao/, /\bboleto/, /\bfinanc/] },
+  { nome: 'Questão técnica', curto: 'Questão técnica', k: [/\btecnic/, /\bmppt/, /\bover\b/, /\bcompativ/, /\bespecificac/] },
+  { nome: 'Cliente desistiu ou adiou a compra', curto: 'Desistiu / adiou', k: [/\bdesist/, /\badi(ou|ar|ado|ada|ando|ei)\b/, /mais (pra|para) frente/, /ano que vem/, /\bexpir/, /\bhomolog/, /\bcopel\b/] },
+  { nome: 'Só orçou / sem retorno', curto: 'Só orçou / sumiu', k: [/\bso (orca|orcou|orcando|cota|cotou|cotando)/, /sem retorno/, /\bnao (respond|retorn)/, /\bsumiu/, /\bestudando/, /vai pensar/, /\bpensando/] },
+  { nome: 'Outro', curto: 'Outro', k: [] }
+];
+
+/* minúsculas e sem acento, mantendo o mesmo tamanho do texto original */
+function norm(s) {
+  let o = '';
+  for (const ch of String(s).split('')) o += ch.normalize('NFD').charAt(0).toLowerCase().charAt(0);
+  return o;
+}
+
+function toNum(s) {
+  s = String(s).trim();
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) return parseFloat(s.replace(/\./g, '').replace(',', '.'));
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) return parseFloat(s.replace(/,/g, ''));
+  if (/^\d+,\d+$/.test(s)) return parseFloat(s.replace(',', '.'));
+  return parseFloat(s);
+}
+
+const NUM_RE = /(r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d+)?)(\s*(?:(?:mil|milhao|milhoes|reais|real|contos?|k|kwp|kw|kva|w|wp|watts?|v|volts?|modulos?|placas?|paineis|mppt|pecas|unidades|un|dias?|meses|mes|anos?|horas?|x)\b|%))?/g;
+const ANTES_PEDIDO = /(?:pedido|ped|numero|n[o°º]|codigo|orcamento numero)\s*(?:do pedido|e|eh|:|#)?\s*$/;
+const ANTES_CONC = /\b(?:concorr\w*|fez|fizeram|faz|fazendo|cobr\w*|vend(?:eu|eram|e|em|endo|ia)|ofere\w*|deu|deram|passou|passaram|dele|deles|dela|delas)\b[^\d]{0,24}$/;
+
+function extrairNumeros(t) {
+  const out = [];
+  NUM_RE.lastIndex = 0;
+  let m;
+  while ((m = NUM_RE.exec(t))) {
+    const num = m[2];
+    const un = (m[3] || '').trim();
+    if (m.index > 0 && /[a-z]/.test(t[m.index - 1])) continue;          // ex.: "tri220"
+    if (un && !/^(mil|milhao|milhoes|reais|real|contos?)$/.test(un)) continue; // potência, quantidade, prazo
+    const antes = t.slice(Math.max(0, m.index - 32), m.index);
+    let v = toNum(num);
+    if (un === 'mil') v *= 1000; else if (/^milh/.test(un)) v *= 1e6;
+    const dinheiro = !!m[1] || !!un || /,\d{1,2}$/.test(num) || /\.\d{3}/.test(num);
+    let tipo;
+    if (ANTES_PEDIDO.test(antes) && !m[1] && !un) tipo = 'pedido';
+    else if (dinheiro) tipo = 'dinheiro';
+    else if (/^\d{6,7}$/.test(num)) tipo = 'pedido?';
+    else if (v >= 1000 && !/^20[2-3]\d$/.test(num)) tipo = 'fraco';
+    else continue;
+    out.push({ v, tipo, num, conc: ANTES_CONC.test(antes) });
+  }
+  return out;
+}
+
+function escolherMotivo(t) {
+  let melhor = -1, pos = Infinity;
+  MOTIVOS.forEach((m, i) => {
+    for (const re of m.k) { const r = re.exec(t); if (r && r.index < pos) { pos = r.index; melhor = i; } }
+  });
+  if (melhor === 2 && /\bestoque/.test(t)) melhor = 1;   // "não temos no estoque" = falta de estoque
+  if (melhor === -1 && /concorr/.test(t)) melhor = 0;
+  return melhor === -1 ? '' : MOTIVOS[melhor].nome;
+}
+
+function capitalizar(s) {
+  if (/[A-ZÀ-Ý]/.test(s)) return s;            // já veio com maiúsculas: respeita
+  return s.replace(/(^|\s)([a-zà-ÿ])/g, (a, b, c) => b + c.toUpperCase())
+          .replace(/\s(Da|De|Do|Das|Dos|E)(?=\s)/g, x => x.toLowerCase());
+}
+
+const PREFIXO_CLIENTE = /^\s*(?:eu\s+)?(?:perdi|perdemos)\s+(?:(?:a|uma)\s+venda|(?:o|um)\s+(?:orcamento|pedido|negocio|cliente))\s*(?:d[aoe]s?\s+|com\s+(?:a\s+|o\s+)?|pr[ao]\s+|para\s+(?:a\s+|o\s+)?)?/;
+const ROTULO_CLIENTE = /^\s*(?:(?:o|a)\s+)?(?:cliente|empresa)\s*(?:e\s+|eh\s+|foi\s+|chamad[oa]\s+|:\s*)?(?:a\s+|o\s+)?/;
+const FIM_CLIENTE = /[,.;:!?\n]|\s-\s|\s(?=\d)|\s(?=r\$)|\s(?=(?:pedido|ped|numero|n[o°º]|valor|orcamento|perd\w*|por|porque|pq|motivo|que|foi|fechou|comprou|queria|quer|precisava|precisa|pediu|desistiu|vai|ia|tava|estava|achou|nao|so|com|sem|deu|ficou|cnpj|cpf|mas|e\s+(?:perd\w*|o|a|nao))\b)/;
+
+function pegarCliente(orig, t, inicio) {
+  const resto = t.slice(inicio);
+  const f = FIM_CLIENTE.exec(resto);
+  const fim = f ? inicio + f.index : t.length;
+  let c = orig.slice(inicio, fim).trim().replace(/\s+(de|da|do)$/i, '');
+  if (c.length > 60) c = c.slice(0, 60).trim();
+  return c;
+}
+
+function extrairCliente(orig, t, conc) {
+  let ini = 0;
+  const p = PREFIXO_CLIENTE.exec(t); if (p) ini = p[0].length;
+  const r = ROTULO_CLIENTE.exec(t.slice(ini)); if (r) ini += r[0].length;
+  let c = pegarCliente(orig, t, ini);
+  if (c && conc && norm(c).startsWith(norm(conc))) c = '';   // começou falando do concorrente
+  if (!c) {
+    const re = /\b(?:cliente|empresa)\s+(?:e\s+|eh\s+|foi\s+)?(?:a\s+|o\s+|da\s+|do\s+)?(?=[a-z])/g; let m;
+    while ((m = re.exec(t))) {
+      const x = pegarCliente(orig, t, m.index + m[0].length);
+      if (x && !(conc && norm(x).startsWith(norm(conc)))) { c = x; break; }
+    }
+  }
+  return c ? capitalizar(c) : '';
+}
+
+const NAO_NOME = /^(cliente|concorrente|concorrencia|outra|outro|empresa|gente|nos|ele|ela|eles|elas|mais|menos|preco|venda|mesma|mesmo|um|uma|esse|essa|ai|la|por|que|causa|conta|frete|prazo|estoque|falta|pagamento|valor)$/;
+const PADROES_CONC = [
+  /\bperd\w*\s+(?:a venda\s+|o pedido\s+|o cliente\s+)?(?:pra|para|pro|com|pela|pelo)\s+(?:a\s+|o\s+|empresa\s+)?([a-z0-9&]+)/dg,
+  /\b(?:fech\w*|compr\w*|foi|levou|ganhou|escolheu|optou)\s+(?:pra|para|pro|com|da|do|na|no|pela|pelo)\s+(?:a\s+|o\s+|empresa\s+)?([a-z0-9&]+)/dg,
+  /\bconcorr\w*\s+(?:foi\s+|e\s+|eh\s+|era\s+)?(?:a\s+|o\s+|da\s+|do\s+)?([a-z0-9&]+)/dg,
+  /\b(?:a|o)\s+(?:empresa\s+)?([a-z0-9&]+)\s+(?:fez|fizeram|faz|vendeu|vende|vendendo|cobrou|ofereceu|deu|passou)\b/dg
+];
+
+function extrairConcorrente(orig, t) {
+  let melhor = null;
+  for (const re of PADROES_CONC) {
+    re.lastIndex = 0; let m;
+    while ((m = re.exec(t))) {
+      if (NAO_NOME.test(m[1]) || /^\d/.test(m[1])) continue;
+      const idx = m.indices[1][0];
+      if (!melhor || idx < melhor.idx) melhor = { idx, len: m[1].length };
+      break;
+    }
+  }
+  return melhor ? capitalizar(orig.substr(melhor.idx, melhor.len)) : '';
+}
+
+function entender(texto) {
+  const orig = String(texto || '');
+  const t = norm(orig);
+  const r = { cliente: '', pedido: '', valor: null, precoConc: null, motivo: '', concorrente: '' };
+  if (!t.trim()) return r;
+
+  const nums = extrairNumeros(t);
+  const ped = nums.find(n => n.tipo === 'pedido') || nums.find(n => n.tipo === 'pedido?');
+  if (ped) r.pedido = ped.num;
+  const din = nums.filter(n => n.tipo === 'dinheiro' || (n.tipo === 'pedido?' && n !== ped));
+  const fracos = nums.filter(n => n.tipo === 'fraco');
+  const lista = din.length ? din : fracos;
+  const nosso = lista.filter(n => !n.conc), deles = lista.filter(n => n.conc);
+  if (nosso[0]) r.valor = nosso[0].v;
+  if (deles[0]) r.precoConc = deles[0].v;
+  else if (nosso[1]) r.precoConc = nosso[1].v;
+
+  r.motivo = escolherMotivo(t);
+  if (!r.motivo && r.precoConc && r.valor && r.precoConc < r.valor) r.motivo = MOTIVOS[0].nome;
+  r.concorrente = extrairConcorrente(orig, t);
+  r.cliente = extrairCliente(orig, t, r.concorrente);
+  return r;
+}
+
+/* valor digitado no campo: "45 mil", "R$ 45.000,00", "17,041.22", "1171464" */
+function lerValor(s) {
+  const t = norm(s);
+  if (!t.trim()) return null;
+  const m = /(\d[\d.,]*)\s*(mil|milhao|milhoes)?/.exec(t);
+  if (!m) return null;
+  let v = toNum(m[1].replace(/[.,]$/, ''));
+  if (m[2] === 'mil') v *= 1000; else if (m[2]) v *= 1e6;
+  return isFinite(v) ? Math.round(v * 100) / 100 : null;
+}
+
+if (typeof module !== 'undefined') module.exports = { entender, lerValor, MOTIVOS, norm };
+</script>
+<script>
+{
+/* ===== CONFIGURAÇÃO ===== */
+const CONFIG = {
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbw29rxE_ZOirDxaliDfEGkg9_FEvh6Spzv1e7W2pSxaDfQNaoC9eJh6ksbL2Sk_sJ7koQ/exec',                 // só se a página ficar FORA do Apps Script: cole aqui a URL que termina em /exec
+  TOKEN: 'bedin-perdas-2026'    // o mesmo código que está no Codigo.gs
+};
+
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+const noAppsScript = !!(window.google && google.script && google.script.run);
+const modoTeste = !noAppsScript && !CONFIG.ENDPOINT;
+const brl = v => (v == null || isNaN(v)) ? '' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const plural = (n, s, p) => n + ' ' + (n === 1 ? s : p);
+const CAMPOS = ['cliente', 'pedido', 'valor', 'concorrente', 'precoConc', 'obs'];
+const DICA = ['Toque e fale tudo', 'Cliente, valor, nº do pedido e o motivo.'];
+
+let motivo = '', anexo = null;
+const manual = {};
+
+/* ---- motivos em botões ---- */
+$('chips').innerHTML = MOTIVOS.map((m, i) => '<button type="button" class="chip" role="radio" aria-checked="false" data-i="' + i + '">' + m.curto + '</button>').join('');
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  manual.motivo = true; marcarMotivo(MOTIVOS[+b.dataset.i].nome); mostrarErro('');
+});
+function marcarMotivo(nome) {
+  motivo = nome || '';
+  for (const b of $('chips').children) {
+    const on = MOTIVOS[+b.dataset.i].nome === motivo;
+    b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on));
+  }
+  atualizarConc();
+}
+function atualizarConc() {
+  const relevante = motivo && !/desistiu|orçou/i.test(motivo);
+  $('blocoConc').hidden = !(relevante || $('concorrente').value || $('precoConc').value);
+}
+
+/* ---- campos ---- */
+CAMPOS.forEach(id => $(id).addEventListener('input', () => { manual[id] = $(id).value.trim() !== ''; }));
+['valor', 'precoConc'].forEach(id => $(id).addEventListener('blur', () => { const v = lerValor($(id).value); if (v != null) $(id).value = brl(v); }));
+function piscar(el) { el.classList.remove('auto'); void el.offsetWidth; el.classList.add('auto'); }
+function preencher(id, val) {
+  if (manual[id]) return;
+  const el = $(id), novo = val == null ? '' : String(val);
+  if (el.value !== novo) { el.value = novo; if (novo) piscar(el); }
+}
+function aplicarFala() {
+  const r = entender($('fala').value);
+  preencher('cliente', r.cliente);
+  preencher('pedido', r.pedido);
+  preencher('valor', r.valor != null ? brl(r.valor) : '');
+  preencher('concorrente', r.concorrente);
+  preencher('precoConc', r.precoConc != null ? brl(r.precoConc) : '');
+  if (!manual.motivo) marcarMotivo(r.motivo); else atualizarConc();
+}
+let espera;
+$('fala').addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(aplicarFala, 250); });
+
+/* ---- voz ---- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const android = /Android/i.test(navigator.userAgent);
+let rec = null, ouvindo = false;
+function micStatus(t, d) { $('micTitulo').textContent = t; $('micDica').textContent = d; }
+function setOuvindo(v) { ouvindo = v; document.body.classList.toggle('ouvindo', v); }
+function micBloqueado() {
+  setOuvindo(false); $('notaMic').hidden = false;
+  micStatus('Use o microfone do teclado', 'Toque na caixa abaixo e fale.');
+  $('fala').focus();
+}
+function ouvir() {
+  if (ouvindo) { try { rec.stop(); } catch (e) {} return; }
+  if (!SR) { micBloqueado(); return; }
+  rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.continuous = !android;
+  let base = $('fala').value.trim(); base = base ? base + ' ' : '';
+  rec.onresult = e => {
+    let txt = '';
+    for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript + ' ';
+    $('fala').value = (base + txt).replace(/\s+/g, ' ').trim();
+    aplicarFala();
+  };
+  rec.onerror = e => {
+    if (/not-allowed|service-not-allowed|audio-capture/.test(e.error)) micBloqueado();
+    else if (e.error === 'no-speech') micStatus('Não ouvi nada', 'Toque no microfone e fale de novo.');
+  };
+  rec.onend = () => {
+    setOuvindo(false);
+    if (!$('notaMic').hidden || $('micTitulo').textContent === 'Não ouvi nada') return;
+    if ($('fala').value) micStatus('Confira e envie', 'Faltou algo? Toque e complete.'); else micStatus(DICA[0], DICA[1]);
+  };
+  try { rec.start(); setOuvindo(true); micStatus('Ouvindo… toque para parar', 'Cliente, valor, pedido e o motivo.'); }
+  catch (err) { micBloqueado(); }
+}
+$('mic').addEventListener('click', ouvir);
+
+/* ---- vendedor ---- */
+let vendedor = LS.get('vendedor', '');
+function mostrarVendedor() { $('quem').textContent = vendedor || 'Seu nome'; }
+function pedirNome() { $('nomeVend').value = vendedor; $('telaNome').hidden = false; setTimeout(() => $('nomeVend').focus(), 60); }
+$('salvarNome').addEventListener('click', () => {
+  const n = $('nomeVend').value.trim(); if (!n) { $('nomeVend').focus(); return; }
+  vendedor = n; LS.set('vendedor', n); $('telaNome').hidden = true; mostrarVendedor();
+});
+$('nomeVend').addEventListener('keydown', e => { if (e.key === 'Enter') $('salvarNome').click(); });
+$('quem').addEventListener('click', pedirNome);
+function lerParametro(cb) {
+  try {
+    if (noAppsScript && google.script.url) google.script.url.getLocation(l => cb((l && l.parameter && (l.parameter.v || l.parameter.vendedor)) || ''));
+    else { const p = new URLSearchParams(location.search); cb(p.get('v') || p.get('vendedor') || ''); }
+  } catch (e) { cb(''); }
+}
+
+/* ---- contagem do mês (motivação) ---- */
+function mes() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function contagem() { const c = LS.get('contagem', {}); return c.mes === mes() ? c.n : 0; }
+function somar() { const n = contagem() + 1; LS.set('contagem', { mes: mes(), n }); return n; }
+function mostrarContagem() { const n = contagem(); $('conta').textContent = n ? plural(n, 'registro seu', 'registros seus') + ' este mês' : 'Leva uns 10 segundos'; }
+
+/* ---- anexo ---- */
+async function lerAnexo(file) {
+  if (/^image\/(jpeg|png|webp|gif)/.test(file.type)) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+      const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      return { nome: file.name.replace(/\.\w+$/, '') + '.jpg', tipo: 'image/jpeg', dados: c.toDataURL('image/jpeg', 0.72).split(',')[1] };
+    } catch (e) { /* segue lendo o arquivo original */ }
+  }
+  if (file.size > 8e6) throw new Error('Arquivo grande demais (máx. 8 MB)');
+  const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+  return { nome: file.name, tipo: file.type || 'application/octet-stream', dados: String(data).split(',')[1] };
+}
+const FOTO_TXT = 'Foto do orçamento do concorrente';
+$('foto').addEventListener('change', async () => {
+  const f = $('foto').files[0]; anexo = null; $('anexo').classList.remove('tem');
+  if (!f) { $('fotoNome').textContent = FOTO_TXT; return; }
+  $('fotoNome').textContent = 'Preparando…';
+  try { anexo = await lerAnexo(f); $('fotoNome').textContent = f.name; $('anexo').classList.add('tem'); }
+  catch (err) { $('fotoNome').textContent = err.message || 'Não deu para ler o arquivo'; }
+});
+
+/* ---- envio ---- */
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function mostrarErro(msg) { $('erro').textContent = msg || ''; $('erro').hidden = !msg; }
+function mandar(p) {
+  if (modoTeste) {
+    const t = LS.get('testes', []); t.push(Object.assign({}, p, { foto: p.foto ? '(anexo)' : null })); LS.set('testes', t.slice(-20));
+    console.log('[modo teste] registro', p);
+    return new Promise(ok => setTimeout(() => ok({ ok: true }), 350));
+  }
+  if (noAppsScript) return new Promise((ok, no) => google.script.run
+    .withSuccessHandler(r => r && r.ok ? ok(r) : no(new Error((r && r.erro) || 'Erro ao salvar')))
+    .withFailureHandler(err => { const e = new Error((err && err.message) || String(err)); e.rede = navigator.onLine === false || /network|rede|failed|timeout/i.test(e.message); no(e); })
+    .salvar(p));
+  return fetch(CONFIG.ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) })
+    .catch(() => { const e = new Error('Sem conexão'); e.rede = true; throw e; })
+    .then(r => r.json())
+    .then(j => { if (!j.ok) throw new Error(j.erro || 'Erro ao salvar'); return j; });
+}
+$('form').addEventListener('submit', async e => {
+  e.preventDefault(); mostrarErro('');
+  if (ouvindo) { try { rec.stop(); } catch (x) {} }
+  if (!vendedor) { pedirNome(); return; }
+  const cliente = $('cliente').value.trim(), valor = lerValor($('valor').value);
+  if (!cliente) { mostrarErro('Falta o nome do cliente.'); $('cliente').focus(); return; }
+  if (valor == null) { mostrarErro('Falta o valor do orçamento.'); $('valor').focus(); return; }
+  if (!motivo) { mostrarErro('Toque no motivo da perda.'); $('chips').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+  const p = {
+    id: uid(), token: CONFIG.TOKEN, vendedor, cliente, pedido: $('pedido').value.trim(), valor, motivo,
+    concorrente: $('concorrente').value.trim(), precoConc: lerValor($('precoConc').value),
+    obs: $('obs').value.trim(), fala: $('fala').value.trim(), criadoEm: new Date().toISOString(), foto: anexo
+  };
+  const b = $('enviar'); b.disabled = true; b.textContent = 'Enviando…';
+  try { await mandar(p); concluir(false); }
+  catch (err) { if (err.rede) { enfileirar(p); concluir(true); } else mostrarErro('Não salvou: ' + err.message); }
+  finally { b.disabled = false; b.textContent = 'Enviar'; }
+});
+function limpar() {
+  ['fala'].concat(CAMPOS).forEach(id => { $(id).value = ''; manual[id] = false; });
+  manual.motivo = false; marcarMotivo(''); anexo = null; $('foto').value = '';
+  $('fotoNome').textContent = FOTO_TXT; $('anexo').classList.remove('tem'); mostrarErro('');
+  micStatus(DICA[0], DICA[1]);
+}
+function concluir(naFila) {
+  const n = somar();
+  $('okTitulo').textContent = naFila ? 'Guardado' : 'Registrado';
+  $('okTxt').textContent = naFila ? 'Sem internet agora. Envia sozinho quando a conexão voltar.'
+    : modoTeste ? 'Modo teste: ficou só neste aparelho.' : 'Valeu! ' + plural(n, 'registro seu', 'registros seus') + ' este mês.';
+  limpar(); mostrarContagem(); $('telaOk').hidden = false; $('outra').focus();
+}
+$('outra').addEventListener('click', () => { $('telaOk').hidden = true; window.scrollTo(0, 0); });
+
+/* ---- fila offline ---- */
+function fila() { return LS.get('fila', []); }
+function enfileirar(p) {
+  const f = fila(); f.push(p);
+  if (!LS.set('fila', f)) { f[f.length - 1] = Object.assign({}, p, { foto: null, obs: (p.obs ? p.obs + ' ' : '') + '(anexo não coube no modo offline)' }); LS.set('fila', f); }
+  mostrarFila();
+}
+function mostrarFila() {
+  const n = fila().length; $('filaAviso').hidden = !n;
+  $('filaAviso').textContent = n === 1 ? '1 registro esperando internet. Envia sozinho.' : n + ' registros esperando internet. Enviam sozinhos.';
+}
+let esvaziando = false;
+async function esvaziarFila() {
+  if (esvaziando || !fila().length) return; esvaziando = true;
+  try { while (fila().length) { await mandar(fila()[0]); LS.set('fila', fila().slice(1)); } }
+  catch (e) { /* tenta de novo mais tarde */ }
+  finally { esvaziando = false; mostrarFila(); }
+}
+window.addEventListener('online', esvaziarFila);
+setInterval(esvaziarFila, 60000);
+
+/* ---- início ---- */
+$('aviso').hidden = !modoTeste;
+mostrarContagem(); mostrarFila(); esvaziarFila();
+lerParametro(v => { if (v) { vendedor = v; LS.set('vendedor', v); } mostrarVendedor(); if (!vendedor) pedirNome(); });
+}
+</script>
+</body>
+</html>
